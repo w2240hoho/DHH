@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>給航寶的聖誕手寫信 🎄💌</title>
+  <!-- 載入中文手寫感字體（若離線會自動退回系統楷體） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #fff7f8 0%, #ffe6eb 55%, #fff3dc 100%);
+      font-family: "LXGW WenKai TC", "DFKai-SB", "BiauKai", "Microsoft JhengHei", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    /* 飄落花瓣/雪花畫布 */
+    #effect-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* 右上角配樂控制鈕 */
+    .music-toggle {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #e63946;
+      color: #b5172b;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease, transform 0.2s ease;
+      box-shadow: 0 4px 12px rgba(230, 57, 70, 0.18);
+    }
+    .music-toggle.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .music-toggle:hover {
+      transform: scale(1.04);
+    }
+
+    /* 信封整體舞台 */
+    .envelope-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .prompt-text {
+      color: #b5172b;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 28px;
+      text-align: center;
+      animation: bobHint 2s ease-in-out infinite;
+    }
+
+    @keyframes bobHint {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    /* 聖誕信封本體 */
+    .envelope {
+      position: relative;
+      width: 320px;
+      height: 210px;
+      background: #f28482;
+      border-radius: 0 0 14px 14px;
+      box-shadow: 0 18px 35px rgba(181, 23, 43, 0.24);
+      cursor: pointer;
+      transition: transform 0.3s ease;
+    }
+    .envelope:hover:not(.open) {
+      transform: scale(1.03);
+    }
+
+    .flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-left: 160px solid transparent;
+      border-right: 160px solid transparent;
+      border-top: 118px solid #d62828;
+      transform-origin: top;
+      transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1), z-index 0.3s;
+      z-index: 4;
+    }
+
+    .pocket {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-left: 160px solid #f28482;
+      border-right: 160px solid #f28482;
+      border-bottom: 110px solid #e63946;
+      border-top: 100px solid transparent;
+      border-radius: 0 0 14px 14px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .wax-seal {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 54px;
+      height: 54px;
+      background: #9b2226;
+      border: 3px solid #f7ede2;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 1.45rem;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      z-index: 5;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .envelope.open .flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+    .envelope.open .wax-seal {
+      opacity: 0;
+      transform: translateX(-50%) scale(0.5);
+      pointer-events: none;
+    }
+
+    /* 手寫感信紙卡片 */
+    .letter-paper {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -42%) scale(0.65);
+      width: 90%;
+      max-width: 500px;
+      max-height: 82vh;
+      background: #fffdf8;
+      background-image: repeating-linear-gradient(
+        transparent,
+        transparent 35px,
+        #f3e4de 36px
+      );
+      border: 2px solid #e9c46a;
+      border-radius: 18px;
+      padding: 32px 26px;
+      box-shadow: 0 20px 45px rgba(181, 23, 43, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow-y: auto;
+      transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .letter-paper.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .letter-salutation {
+      color: #b5172b;
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+      border-bottom: 2px dashed #e9c46a;
+      padding-bottom: 10px;
+    }
+
+    .handwriting-body {
+      color: #2f2627;
+      font-size: 1.18rem;
+      line-height: 36px; /* 貼合信紙橫線 */
+      letter-spacing: 0.6px;
+      transform: rotate(-0.35deg); /* 帶點自然手寫傾斜感 */
+      white-space: pre-wrap;
+      min-height: 220px;
+    }
+
+    /* 像鋼筆/簽字筆的游標 */
+    .pen-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      background-color: #b5172b;
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: penBlink 0.75s infinite;
+    }
+
+    @keyframes penBlink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .letter-footer {
+      display: none;
+      margin-top: 24px;
+      justify-content: center;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #e63946, #b5172b);
+      color: #fff;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 5px 15px rgba(230, 57, 70, 0.3);
+      transition: transform 0.2s ease;
+    }
+    .primary-btn:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="effect-canvas"></canvas>
+
+<!-- 你的自製配樂檔案（請放在同一資料夾，可改成你的檔名） -->
+<audio id="customMusic" src="bgm.mp3" loop preload="auto"></audio>
+
+<button class="music-toggle" id="musicBtn" onclick="toggleMusic()">🎵 配樂：開</button>
+
+<!-- 信封畫面 -->
+<div class="envelope-stage" id="envelopeStage">
+  <div class="prompt-text" id="hintText">🎄 點擊封蠟，打開給航寶的聖誕手寫信 🎄</div>
+  <div class="envelope" id="envelope" onclick="openEnvelope()">
+    <div class="flap"></div>
+    <div class="pocket"></div>
+    <div class="wax-seal">💌</div>
+  </div>
+</div>
+
+<!-- 展開後的信紙 -->
+<div class="letter-paper" id="letterPaper">
+  <div class="letter-salutation">親愛的航寶，聖誕快樂 🎄</div>
+  <div class="handwriting-body"><span id="handwritingText"></span><span class="pen-cursor" id="penCursor"></span></div>
+  <div class="letter-footer" id="letterFooter">
+    <button class="primary-btn" onclick="replayHandwriting()">✍️ 重新看一遍信</button>
+  </div>
+</div>
+
+<script>
+  // ====== 1. 在這裡修改你要寫給航寶的信件內容 ======
+  const letterText = `亲爱的航宝
+圣诞快乐～
+自从上次吵架以来，我想了很多。
+我开始重新思考我们之间的相处，也慢慢调整自己对这段感情的想法。
+我不再执着于一定要实现曾经说过的每一个承诺，也不再像以前一样，对未来抱着很多期待。有些习惯，我也学着开始慢慢收起来了。
+不是我不爱了，而是我真的有点累了。
+在这段一直由我追、你退的相处模式里反复循环，我真的有些疲惫了。
+曾经，我以为我们可以一起走很久，所以我愿意付出、愿意包容，也愿意一次又一次地告诉你我的感受和需求。
+我知道你有自己的生活、自己的步调，也有需要独处的时候。我不是希望你时时刻刻陪着我，更不是想限制你什么。
+我只是希望，在我们都保有自己生活的同时，也能让彼此感受到这段关系的存在。
+我想要的其实不多。
+不是每天一定要有多少讯息，也不是每次都要你配合我的期待。我只是希望，偶尔你也会主动想起我，想知道我在做什么，想听听我的声音，甚至只是单纯地告诉我，你也想我了。
+因为我也希望感受到，这份感情不只有我一个人在珍惜。
+所以，接下来我想换一种方式和你相处。
+你想听我的声音，可以打给我，我会接。
+你想知道我在做什么，可以问我，我会告诉你。
+你传讯息给我，我也会好好响应。
+我不会刻意冷落你，也不会故意和你保持距离。
+只是，我不想再反复猜测你的想法，也不想再因为你的沉默，让自己陷入一次又一次的情绪里。
+我有需求，还是会告诉你；我在意的事情，也还是会说出来。
+至于你愿不愿意做、想不想改变，我会尊重你的选择。
+但我也希望你明白，尊重你的空间，不代表我的需求就不重要；不再要求你，不代表我真的什么都不需要。
+我不需要你勉强自己做不喜欢的事，也不需要你为了安抚我而给出做不到的承诺。
+我更希望我们能够在彼此都舒服的状态下，好好经营这段感情。
+我不想让你觉得，和我在一起就必须时时刻刻顾虑我的感受，也不希望你因为害怕我失望，而勉强自己做什么。
+只是，我也希望你能偶尔主动向我靠近一点。
+其实我想要的很简单，就是在我想你的时候，也能感受到你想我；在我努力维系这段感情的时候，也能感受到你同样珍惜着我们。
+我不需要你一下子改变很多，也不期待你变成另一个人。
+我只是希望，我们都能为彼此多做一点点。
+我还是愿意和你走下去，也还是会珍惜你对我的好。
+只是这一次，我不会再毫无保留地投入所有期待。
+我想慢慢来，也想看看我们能不能一起改变。
+如果你愿意靠近，我会珍惜；如果你需要空间，我也会尊重。
+我愿意慢慢调整自己，也愿意给彼此时间，只是希望这段路，不再只有我一个人在努力。
+我不会因为一次失望就放弃你，也不希望我们因为一次又一次没有说开的心事，慢慢消磨掉原本对彼此的喜欢。
+只是我也希望，我们能好好珍惜现在还愿意牵着彼此的这份心意。
+因为我想和你有以后，但我也希望那个以后，是我们两个人一起努力走出来的。
+我写这些，不是要给你压力，也不是要你现在回答我什么。
+只是想让你知道，我还在乎这段感情，但我也开始学着在乎自己。
+我希望未来的我们，不是靠一个人的努力维持，而是两个人都愿意为彼此走一步。
+以前很多时候都是我努力向你靠近，这一次，如果可以，我希望换你向我走一步。
+不用很远，也不用很快。
+只要让我知道，你也想好好珍惜我们。
+我还是想和你一起走下去。
+只是这一次，我希望我们都能在这段感情里，被爱着、被在乎着，也被好好珍惜着。
+愿你开心、健康。
+圣诞快乐。
+爱你的灵儿
+`;
+
+  const baseCharDelay = 105; // 基礎逐字速度（毫秒，數字越大越慢、越像慢慢寫）
+  // =============================================
+
+  let isOpened = false;
+  let musicMutedByUser = false;
+  let typingTimeout = null;
+  let effectsStarted = false;
+
+  const bgm = document.getElementById('customMusic');
+  const musicBtn = document.getElementById('musicBtn');
+
+  // 點擊信封 -> 翻蓋、播配樂、撒特效、抽出手寫信紙
+  function openEnvelope() {
+    if (isOpened) return;
+    isOpened = true;
+
+    const envelope = document.getElementById('envelope');
+    const hintText = document.getElementById('hintText');
+    const letterPaper = document.getElementById('letterPaper');
+
+    envelope.classList.add('open');
+    hintText.style.opacity = '0';
+
+    musicBtn.classList.add('visible');
+    startMusic(0.85);
+    startEffects();
+
+    setTimeout(() => {
+      letterPaper.classList.add('show');
+      startHandwriting();
+    }, 680);
+  }
+
+  // 像手寫一樣逐字顯現（遇標點符號稍作停頓）
+  function startHandwriting() {
+    clearTimeout(typingTimeout);
+    const textEl = document.getElementById('handwritingText');
+    const cursorEl = document.getElementById('penCursor');
+    const footerEl = document.getElementById('letterFooter');
+    const paperEl = document.getElementById('letterPaper');
+
+    textEl.textContent = '';
+    cursorEl.style.display = 'inline-block';
+    footerEl.style.display = 'none';
+
+    let i = 0;
+
+    function typeNextChar() {
+      if (i < letterText.length) {
+        const ch = letterText.charAt(i);
+        textEl.textContent += ch;
+        i++;
+        paperEl.scrollTop = paperEl.scrollHeight;
+
+        let nextDelay = baseCharDelay + (Math.random() * 45 - 20);
+        if (ch === '，' || ch === '、') nextDelay += 220;
+        if (ch === '。' || ch === '！' || ch === '？' || ch === '\n') nextDelay += 360;
+
+        typingTimeout = setTimeout(typeNextChar, Math.max(45, nextDelay));
+      } else {
+        cursorEl.style.display = 'none';
+        footerEl.style.display = 'flex';
+        paperEl.scrollTop = paperEl.scrollHeight;
+      }
+    }
+
+    typeNextChar();
+  }
+
+  function replayHandwriting() {
+    startHandwriting();
+  }
+
+  function startMusic(vol = 0.85) {
+    if (musicMutedByUser) return;
+    bgm.volume = vol;
+    bgm.play().then(() => {
+      musicBtn.textContent = '🎵 配樂：開';
+    }).catch(() => {
+      musicBtn.textContent = '🔇 點此開配樂';
+    });
+  }
+
+  function toggleMusic() {
+    if (bgm.paused) {
+      musicMutedByUser = false;
+      bgm.volume = 0.85;
+      bgm.play().then(() => {
+        musicBtn.textContent = '🎵 配樂：開';
+      });
+    } else {
+      musicMutedByUser = true;
+      bgm.pause();
+      musicBtn.textContent = '🔇 配樂：關';
+    }
+  }
+
+  // 聖誕暖色飄落粒子特效
+  function startEffects() {
+    if (effectsStarted) return;
+    effectsStarted = true;
+
+    const canvas = document.getElementById('effect-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const colors = ['#e63946', '#f4a261', '#ffd166', '#2a9d8f', '#ff8fa3'];
+    const particles = Array.from({ length: 50 }).map(() => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height - canvas.height,
+      size: Math.random() * 6 + 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      speedY: Math.random() * 1.6 + 0.9,
+      speedX: Math.random() * 1.4 - 0.7,
+      angle: Math.random() * Math.PI * 2,
+      spin: Math.random() * 0.04 - 0.02
+    }));
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.y += p.speedY;
+        p.x += p.speedX + Math.sin(p.angle) * 0.45;
+        p.angle += p.spin;
+        if (p.y > canvas.height) {
+          p.y = -12;
+          p.x = Math.random() * canvas.width;
+        }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      requestAnimationFrame(draw);
+    }
+    draw();
+  }
+</script>
+
+</body>
+</html>
